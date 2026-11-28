@@ -50,7 +50,8 @@ fn main() -> anyhow::Result<()> {
         println!("文件大小: {:.2} MB", size as f64 / (1024.0 * 1024.0));
 
         // 与 src/core/session_factory.rs 一致地创建会话（这里用默认 CPU/线程配置即可）
-        let mut session = Session::builder()?.commit_from_file(path)?;
+        let env = rust_onnx_infer::core::session_factory::ort_environment()?;
+        let mut session = Session::builder(&env)?.commit_from_file(path)?;
 
         println!("-- 输入 ({}):", session.inputs().len());
         for (i, input) in session.inputs().iter().enumerate() {

@@ -11,7 +11,7 @@ Every engine behind one unified sync/async API, compiled into a single self-cont
 [![crates.io](https://img.shields.io/crates/v/rust-onnx-infer?color=orange&logo=rust)](https://crates.io/crates/rust-onnx-infer)
 [![docs.rs](https://img.shields.io/docsrs/rust-onnx-infer?logo=docsdotrs)](https://docs.rs/rust-onnx-infer)
 [![License: MIT OR Apache-2.0](https://img.shields.io/badge/license-MIT_OR_Apache--2.0-blue.svg)](#license)
-[![Rust](https://img.shields.io/badge/rust-1.88%2B-dea584?logo=rust)](https://www.rust-lang.org)
+[![Rust](https://img.shields.io/badge/rust-1.92%2B-dea584?logo=rust)](https://www.rust-lang.org)
 
 [English](README.md) | [简体中文](README.cn.md)
 

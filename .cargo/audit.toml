@@ -1,0 +1,4 @@
+[advisories]
+# `paste` 是 tokenizers 0.23 的必选依赖（仅编译期 proc-macro）。
+# tokenizers 1.0-rc 不支持 Grounding DINO 和 YOLOE 所需的 padding / truncation。
+ignore = ["RUSTSEC-2024-0436"]

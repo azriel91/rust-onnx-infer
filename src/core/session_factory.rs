@@ -8,7 +8,9 @@
 //! EP 代码，选择该设备类型时回退 CPU 并给出 warn。
 
 use std::path::Path;
+use std::sync::Mutex;
 
+use ort::environment::Environment;
 use ort::ep::ExecutionProviderDispatch;
 #[cfg(feature = "coreml")]
 use ort::ep::CoreML;
@@ -35,6 +37,42 @@ pub enum CudaProviderMode {
     #[default]
     Legacy,
     V2,
+}
+
+/// 本 crate 创建会话时共用的 ONNX Runtime 环境。
+///
+/// ort 每个进程只允许构建一次环境，第二次 `build()` 返回错误。
+/// 锁保证只有一个线程调用 `build()`；构建失败时不缓存，下次调用重新构建。
+static ORT_ENVIRONMENT: Mutex<Option<Environment>> = Mutex::new(None);
+
+/// 返回本 crate 创建会话时使用的 ONNX Runtime 环境。
+///
+/// 首次调用时以默认配置构建环境并缓存，之后返回同一环境的克隆。
+/// 若应用已自行用 `ort::init()` 构建环境，须先调用 [`set_ort_environment`]，
+/// 否则这里的构建会因 ort 每进程只允许一个环境而失败。
+pub fn ort_environment() -> Result<Environment> {
+    let mut slot = ORT_ENVIRONMENT.lock().unwrap_or_else(|e| e.into_inner());
+    if let Some(env) = slot.as_ref() {
+        return Ok(env.clone());
+    }
+    let env = ort::init().with_name("rust-onnx-infer").build()?;
+    *slot = Some(env.clone());
+    Ok(env)
+}
+
+/// 指定本 crate 创建会话时使用的 ONNX Runtime 环境。
+///
+/// 应用需要自定义日志、全局线程池等环境配置时，自行用 `ort::init()` 构建环境后传入。
+/// 须在创建任何引擎之前调用；本 crate 已持有环境时返回 [`VisionError::InvalidArgument`]。
+pub fn set_ort_environment(env: Environment) -> Result<()> {
+    let mut slot = ORT_ENVIRONMENT.lock().unwrap_or_else(|e| e.into_inner());
+    if slot.is_some() {
+        return Err(VisionError::invalid_argument(
+            "ONNX Runtime 环境已设置；set_ort_environment 须在创建任何引擎之前调用",
+        ));
+    }
+    *slot = Some(env);
+    Ok(())
 }
 
 /// 使用默认运行参数创建会话选项（对应 `createSessionOptions`）。
@@ -184,7 +222,7 @@ impl SessionBuilderWithConfig {
             return Err(VisionError::ModelNotFound(path.display().to_string()));
         }
 
-        let mut builder = Session::builder()?
+        let mut builder = Session::builder(&ort_environment()?)?
             .with_optimization_level(GraphOptimizationLevel::Level3)
             .map_err(ort::Error::from)?
             .with_intra_threads(self.config.intra_op_threads)
